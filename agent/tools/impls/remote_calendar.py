@@ -1,14 +1,21 @@
 import json
 import re
-import time
-from datetime import date
+from dataclasses import asdict, dataclass
+from datetime import date, time as datetime_time
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
-from . import Tool
+
+from ..tool import Tool
 
 
-class CalendarTool(Tool):
-    name = "get_calendar_day"
+@dataclass(frozen=True)
+class CalendarToolArgs:
+    date: str
+
+
+class RemoteCalendarTool(Tool[CalendarToolArgs]):
+    name = "get_remote_calendar_day"
 
     description = (
         "Read all calendar appointments for one day. "
@@ -34,10 +41,9 @@ class CalendarTool(Tool):
             "additionalProperties": False,
         }
 
-    def run(self, args: dict) -> dict:
-        day = self.validate_date(args)
+    def run(self, args: CalendarToolArgs) -> dict:
 
-        url = f"{self.base_url.rstrip('/')}/calendar/{day}.json"
+        url = f"{self.base_url.rstrip('/')}/calendar/{args.date}.json"
 
         request = Request(
             url,
@@ -52,7 +58,7 @@ class CalendarTool(Tool):
             if exc.code == 404:
                 return {
                     "status": "no_data",
-                    "date": day,
+                    "date": args.date,
                     "message": (
                         "No calendar data is available for this day. "
                         "This does not mean there are no appointments."
@@ -66,13 +72,13 @@ class CalendarTool(Tool):
 
         return {
             "status": "ok",
-            "date": day,
+            "date": args.date,
             "data": data,
         }
 
     @staticmethod
-    def validate_date(args: dict) -> str:
-        if not isinstance(args, dict) or set(args) != {"date"}:
+    def validate_args(args: dict) -> CalendarToolArgs:
+        if set(args) != {"date"}:
             raise ValueError("Tool arguments must contain exactly one field: date")
 
         day = args["date"]
@@ -82,4 +88,4 @@ class CalendarTool(Tool):
 
         date.fromisoformat(day)
 
-        return day
+        return CalendarToolArgs(date=day)

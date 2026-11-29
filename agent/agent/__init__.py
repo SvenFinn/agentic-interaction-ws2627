@@ -1,5 +1,5 @@
 import json
-import time
+import sys
 from abc import ABC, abstractmethod
 from typing import Any, ClassVar, Literal, cast
 
@@ -11,16 +11,13 @@ from openai.types.chat import (
     ChatCompletionMessageToolCall,
 )
 
-from .config import Config
+from .config import Config, Condition
 from ..logger import RunLog, Event
 from ..tools import ToolManager
+from .. import Middleware
 
 ToolChoice = Literal["auto", "required", "none"]
 ToolResult = dict[str, Any]
-
-
-def _elapsed_ms(start: float) -> int:
-    return int((time.perf_counter() - start) * 1000)
 
 
 class Agent(ABC):
@@ -31,19 +28,24 @@ class Agent(ABC):
     client: OpenAI
     tools: ToolManager
     history: list[ChatCompletionMessageParam]
+    middleware: Middleware
 
     # Subclasses can override this to force a tool call on the first turn.
     force_tool_on_first_turn: ClassVar[bool] = False
 
-    def __init__(self, config: Config, log: RunLog | None = None) -> None:
-        self.config: Config = config
-        self.log: RunLog = log or RunLog()
-        self.client: OpenAI = OpenAI(
+    def __init__(self, config: Config, middleware: Middleware, log: RunLog) -> None:
+        self.config = config
+        self.log = log
+        self.client = OpenAI(
             base_url=config.base_url,
             api_key=config.api_key,
             timeout=90,
         )
-        self.tools: ToolManager = ToolManager()
+        self.tools = ToolManager(
+            config=self.config,
+            log=self.log,
+            middleware=middleware,
+        )
         self.register_tools(self.tools)
         self.history: list[ChatCompletionMessageParam] = []
 
@@ -58,42 +60,43 @@ class Agent(ABC):
         Note:
             Tool side effects are not rolled back.
         """
-        self.log.write(Event.USER_TASK, task=prompt)
         checkpoint = len(self.history)
-        self.history.append({"role": "user", "content": prompt})
 
         try:
-            return self._loop(first_turn=checkpoint == 0)
-        except Exception as exc:
+            with self.log.capture_errors():
+                self.log.write(Event.USER_TASK, task=prompt)
+                self.history.append({"role": "user", "content": prompt})
+                return self._loop(first_turn=checkpoint == 0)
+        except Exception:
             # Don't leave half-finished tool calls in the history.
             del self.history[checkpoint:]
-            self.log.write(Event.ERROR, ok=False, error=str(exc))
             raise
 
     def _loop(self, first_turn: bool) -> str:
         for round_index in range(self.config.max_rounds):
-            start = time.perf_counter()
             messages: list[ChatCompletionMessageParam] = [
                 {"role": "system", "content": self.system_prompt()},
                 *self.history,
             ]
             force = self.force_tool_on_first_turn and first_turn and round_index == 0
-            message = self._complete(messages, "required" if force else "auto")
-            model_ms = _elapsed_ms(start)
+            with self.log.measure() as model_time:
+                message = self._complete(messages, "required" if force else "auto")
 
             if not message.tool_calls:
                 text = (message.content or "").strip()
                 if not text:
                     raise RuntimeError("The model returned no final answer")
                 self.history.append({"role": "assistant", "content": text})
-                self.log.write(Event.FINAL, answer=text, duration_ms=model_ms)
+                self.log.write(
+                    Event.FINAL, answer=text, duration_ms=model_time.duration_ms
+                )
                 return text
 
             self.history.append(
                 cast(ChatCompletionMessageParam, message.model_dump(exclude_none=True))
             )
             for call in message.tool_calls:
-                result = self._execute(call, model_ms)
+                result = self._execute(call, model_time.duration_ms)
                 self.history.append(
                     {
                         "role": "tool",
@@ -123,7 +126,6 @@ class Agent(ABC):
     def _execute(
         self, call: ChatCompletionMessageToolCallUnion, model_ms: int
     ) -> ToolResult:
-
         if not isinstance(call, ChatCompletionMessageToolCall):
             raise RuntimeError("Model returned an invalid tool call")
 
@@ -144,32 +146,14 @@ class Agent(ABC):
             tool_call_id=call.id,
         )
 
-        start = time.perf_counter()
+        with self.log.measure() as tool_time:
+            result = self.tools.run_tool(name, args)
 
-        error: str | None = None
-        result: ToolResult
-
-        if args is None:
-            error = "Invalid tool arguments"
-        else:
-            try:
-                result = self.tools.run_tool(name, args)
-            except (ValueError, RuntimeError) as exc:
-                error = str(exc)
-            except Exception:
-                error = "Tool request failed"
-
-        if error is not None:
-            result = {"status": "error", "message": error}
-            self.log.write(Event.ERROR, ok=False, tool=name, args=args, error=error)
-
-        self.log.write(
-            Event.TOOL_RESULT,
-            ok=error is None,
+        self.log.tool_result(
             tool=name,
             args=args,
-            duration_ms=_elapsed_ms(start),
             result=result,
+            duration_ms=tool_time.duration_ms,
             tool_call_id=call.id,
         )
         return result

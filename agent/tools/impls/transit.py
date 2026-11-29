@@ -3,11 +3,19 @@ import re
 from datetime import date
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from dataclasses import dataclass
 
-from . import Tool
+from ..tool import Tool
 
 
-class TransitTool(Tool):
+@dataclass(frozen=True)
+class TransitToolArgs:
+    from_city: str
+    to_city: str
+    date: str
+
+
+class TransitTool(Tool[TransitToolArgs]):
     name = "get_train_connections"
 
     description = (
@@ -41,11 +49,10 @@ class TransitTool(Tool):
             "additionalProperties": False,
         }
 
-    def run(self, args: dict) -> dict:
-        origin, destination, day = self.validate_args(args)
+    def run(self, args: TransitToolArgs) -> dict:
         url = (
             f"{self.base_url.rstrip('/')}/transit/"
-            f"{origin}/{destination}/{day}.json"
+            f"{args.from_city}/{args.to_city}/{args.date}.json"
         )
         request = Request(url, headers={"Accept": "application/json"})
 
@@ -56,9 +63,9 @@ class TransitTool(Tool):
             if exc.code == 404:
                 return {
                     "status": "no_data",
-                    "from": origin,
-                    "to": destination,
-                    "date": day,
+                    "from": args.from_city,
+                    "to": args.to_city,
+                    "date": args.date,
                     "message": (
                         "No train connection data is available "
                         "for this route and date."
@@ -70,15 +77,15 @@ class TransitTool(Tool):
 
         return {
             "status": "ok",
-            "from": origin,
-            "to": destination,
-            "date": day,
+            "from": args.from_city,
+            "to": args.to_city,
+            "date": args.date,
             "data": data,
         }
 
     @staticmethod
-    def validate_args(args: dict) -> tuple[str, str, str]:
-        if not isinstance(args, dict) or set(args) != {"from", "to", "date"}:
+    def validate_args(args: dict) -> TransitToolArgs:
+        if set(args) != {"from", "to", "date"}:
             raise ValueError(
                 "Tool arguments must contain exactly three fields: from, to, and date"
             )
@@ -91,9 +98,8 @@ class TransitTool(Tool):
             ("from", origin),
             ("to", destination),
         ):
-            if (
-                not isinstance(value, str)
-                or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", value)
+            if not isinstance(value, str) or not re.fullmatch(
+                r"[a-z0-9]+(?:-[a-z0-9]+)*", value
             ):
                 raise ValueError(
                     f"{value_name} must be a lowercase mock-data city code"
@@ -103,4 +109,4 @@ class TransitTool(Tool):
             raise ValueError("date must use YYYY-MM-DD")
 
         date.fromisoformat(day)
-        return origin, destination, day
+        return TransitToolArgs(from_city=origin, to_city=destination, date=day)
