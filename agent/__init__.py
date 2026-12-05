@@ -1,8 +1,15 @@
 from abc import ABC, abstractmethod
 import sys
+from rich.markdown import Markdown
+from rich.console import Console
 
 
 class Middleware(ABC):
+
+    @abstractmethod
+    def print_result(self, result: str) -> None:
+        """Print the result of the agent's task."""
+        raise NotImplementedError
 
     @abstractmethod
     def write(self, str: str) -> None:
@@ -19,6 +26,10 @@ class Middleware(ABC):
 
 
 class ConsoleMiddleware(Middleware):
+    console = Console()
+
+    def print_result(self, result: str) -> None:
+        self.console.print(Markdown(result), soft_wrap=True)
 
     def write(self, str: str) -> None:
         print(str, file=sys.stderr)
