@@ -80,6 +80,32 @@ Weather and train tools can be used together in one task:
 CONDITION=direct uv run python -m agent "How do I get to Munich on 29 Oct 2026, and do I need an umbrella?"
 ```
 
+The context trigger runs once without a supplied task. `NOW` can override
+`context.json`'s time for testing; with the sample quiet hours (22:00-07:00),
+the first command skips and explains why, while the second processes the
+available signal:
+
+```bash
+NOW=2026-10-29T23:10 CONDITION=direct uv run python -m agent --trigger
+NOW=2026-10-29T07:20 CONDITION=direct uv run python -m agent --trigger
+```
+
+Supported signals are handled sequentially as independent tasks. Unsupported
+signal types are reported and skipped without blocking supported signals.
+
+To check the no-signal case offline, follow the mock-data repository README's
+“Ohne Netz” instructions, set `DATA_BASE_URL` to that local copy, and edit its
+`context.json` so `"signals": []`. The trigger should then explain that there is
+no signal and exit without contacting the model or creating an appointment.
+
+## Tests
+
+Run the test suite with:
+
+```bash
+uv run python -m unittest discover -v
+```
+
 The mock API is queried at `DATA_BASE_URL`. Missing weather or train data is
 reported as `no_data`; the agent does not infer unavailable values.
 
@@ -101,7 +127,7 @@ following fields where applicable:
 - `ts`: ISO 8601 timestamp
 - `run_id`: one identifier shared by all events in the run
 - `condition`: `preview` or `direct`
-- `event`: `user_task`, `tool_call`, `tool_result`, `approval_request`,
+- `event`: `user_task`, `trigger`, `tool_call`, `tool_result`, `approval_request`,
   `approval_granted`, `approval_denied`, `final`, or `error`
 - `tool` and `args`: tool name and arguments
 - `ok`: whether the step succeeded

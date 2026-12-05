@@ -52,8 +52,8 @@ class Exercise1Tests(ExerciseTestCase):
 
                 self.assertIsNone(error)
                 self.assertEqual(exit_code, 0)
-                self.assertEqual(stdout, "")
-                self.assertIn("There is a lecture at 09:00.", stderr)
+                self.assertIn("There is a lecture at 09:00.", stdout)
+                self.assertEqual(stderr, "")
                 self.assertEqual(
                     requested_urls[-1],
                     f"{DATA_BASE_URL}/calendar/2026-10-29.json",

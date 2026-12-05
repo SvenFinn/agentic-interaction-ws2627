@@ -1,10 +1,9 @@
 import json
-import re
-from datetime import date
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from dataclasses import dataclass
 
+from ...parsing import parse_city_code, parse_iso_date
 from ..tool import Tool
 
 
@@ -80,12 +79,6 @@ class WeatherTool(Tool[WeatherToolArgs]):
         city = args["city"]
         day = args["date"]
 
-        if not isinstance(city, str) or not re.fullmatch(
-            r"[a-z0-9]+(?:-[a-z0-9]+)*", city
-        ):
-            raise ValueError("city must be a lowercase mock-data city code")
-        if not isinstance(day, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
-            raise ValueError("date must use YYYY-MM-DD")
-
-        date.fromisoformat(day)
+        city = parse_city_code(city)
+        day = parse_iso_date(day).isoformat()
         return WeatherToolArgs(city=city, date=day)

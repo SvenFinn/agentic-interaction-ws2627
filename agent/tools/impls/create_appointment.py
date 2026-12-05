@@ -1,10 +1,10 @@
 from ..irreversible import IrreversibleTool
 
-import re
-from dataclasses import dataclass, asdict
-from datetime import date, time as datetime_time
-from pathlib import Path
 import json
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+from ...parsing import parse_iso_date, parse_time
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -77,20 +77,26 @@ class CreateAppointmentTool(IrreversibleTool[CreateAppointmentToolArgs]):
         end = args["end"]
         title = args["title"]
 
-        if not isinstance(day, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
-            raise ValueError("date must use YYYY-MM-DD")
-        date.fromisoformat(day)
+        day = parse_iso_date(day).isoformat()
+        start_time = parse_time(
+            start,
+            "start",
+            format_description="24-hour HH:MM",
+        )
+        end_time = parse_time(
+            end,
+            "end",
+            format_description="24-hour HH:MM",
+        )
 
-        for field, value in (("start", start), ("end", end)):
-            if not isinstance(value, str) or not re.fullmatch(r"\d{2}:\d{2}", value):
-                raise ValueError(f"{field} must use 24-hour HH:MM format")
-            datetime_time.fromisoformat(value)
-
-        if datetime_time.fromisoformat(end) <= datetime_time.fromisoformat(start):
+        if end_time <= start_time:
             raise ValueError("end must be later than start")
         if not isinstance(title, str) or not title.strip():
             raise ValueError("title must not be empty")
 
         return CreateAppointmentToolArgs(
-            date=day, start=start, end=end, title=title.strip()
+            date=day,
+            start=start_time.strftime("%H:%M"),
+            end=end_time.strftime("%H:%M"),
+            title=title.strip(),
         )

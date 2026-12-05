@@ -11,6 +11,10 @@ class Middleware(ABC):
         """Print the result of the agent's task."""
         raise NotImplementedError
 
+    def print_error(self, error: str) -> None:
+        """Print an error message."""
+        print(error, file=sys.stderr)
+
     @abstractmethod
     def write(self, str: str) -> None:
         """Write a string to the output stream."""

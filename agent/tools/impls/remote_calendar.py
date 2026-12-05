@@ -1,11 +1,10 @@
 import json
-import re
 from dataclasses import asdict, dataclass
-from datetime import date, time as datetime_time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from ...parsing import parse_iso_date
 from ..tool import Tool
 
 
@@ -83,9 +82,6 @@ class RemoteCalendarTool(Tool[CalendarToolArgs]):
 
         day = args["date"]
 
-        if not isinstance(day, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
-            raise ValueError("date must use YYYY-MM-DD")
-
-        date.fromisoformat(day)
+        day = parse_iso_date(day).isoformat()
 
         return CalendarToolArgs(date=day)

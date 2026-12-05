@@ -65,6 +65,10 @@ class RecordingMiddleware(Middleware):
     def __init__(self, approvals=()):
         self.approvals = iter(approvals)
         self.calls: list[tuple[str, bool]] = []
+        self.results: list[str] = []
+
+    def print_result(self, result: str) -> None:
+        self.results.append(result)
 
     def write(self, text: str) -> None:
         pass

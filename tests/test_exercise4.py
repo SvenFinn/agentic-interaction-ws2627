@@ -61,7 +61,7 @@ class Exercise4Tests(ExerciseTestCase):
                 (
                     exit_code,
                     error,
-                    _,
+                    stdout,
                     stderr,
                     model_calls,
                     rows,
@@ -74,8 +74,9 @@ class Exercise4Tests(ExerciseTestCase):
 
                 self.assertIsNone(error)
                 self.assertEqual(exit_code, 0)
-                self.assertIn("ICE 594", stderr)
-                self.assertIn("Schauer", stderr)
+                self.assertIn("ICE 594", stdout)
+                self.assertIn("Schauer", stdout)
+                self.assertEqual(stderr, "")
                 self.assertEqual(len(model_calls), 2)
                 prompts.append(model_calls[0]["prompt"])
                 tool_names = {
@@ -143,7 +144,7 @@ class Exercise4Tests(ExerciseTestCase):
         (
             exit_code,
             error,
-            _,
+            stdout,
             stderr,
             model_calls,
             rows,
@@ -156,7 +157,7 @@ class Exercise4Tests(ExerciseTestCase):
 
         self.assertIsNone(error)
         self.assertEqual(exit_code, 0)
-        self.assertIn("no weather or train data", stderr)
+        self.assertIn("no weather or train data", stdout)
         results = [
             json.loads(message["content"])
             for message in model_calls[-1]["messages"]

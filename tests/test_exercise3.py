@@ -45,7 +45,7 @@ class Exercise3Tests(ExerciseTestCase):
                 (
                     exit_code,
                     error,
-                    _,
+                    stdout,
                     stderr,
                     model_calls,
                     rows,
@@ -58,7 +58,8 @@ class Exercise3Tests(ExerciseTestCase):
 
                 self.assertIsNone(error)
                 self.assertEqual(exit_code, 0)
-                self.assertIn("There are no appointments", stderr)
+                self.assertIn("There are no appointments", stdout)
+                self.assertEqual(stderr, "")
                 self.assertEqual(len(model_calls), 3)
                 self.assertEqual(
                     requested_urls[-2:],

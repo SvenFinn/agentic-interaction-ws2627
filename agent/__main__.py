@@ -1,3 +1,4 @@
+import argparse
 import os
 import sys
 
@@ -11,8 +12,25 @@ from .tools.impls.weather import WeatherTool
 from .tools.impls.transit import TransitTool
 from . import ConsoleMiddleware
 from .agent.config import Config
-from .logger import RunLog
+from .logger import Event, RunLog
 from dotenv import load_dotenv
+from .trigger import SignalManager, evaluate_trigger
+from .trigger.signals.travelTime import TravelTimeSignal
+from .trigger.context import load_context
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="python -m agent")
+    parser.add_argument(
+        "--trigger",
+        action="store_true",
+        help="run once based on the current context instead of a supplied task",
+    )
+    parser.add_argument("task", nargs="*", help="task for the agent")
+    args = parser.parse_args(argv)
+    if args.trigger and args.task:
+        parser.error("--trigger cannot be combined with a task")
+    return args
 
 
 class ThisAgent(Agent):
@@ -49,19 +67,52 @@ class ThisAgent(Agent):
 def main(argv: list[str] | None = None) -> int:
     load_dotenv()
 
-    task = " ".join(sys.argv[1:] if argv is None else argv).strip()
-    if not task:
-        print('Usage: python -m agent "<question>"', file=sys.stderr)
+    middleware = ConsoleMiddleware()
+
+    args = parse_args(sys.argv[1:] if argv is None else argv)
+    task = " ".join(args.task).strip()
+    if not args.trigger and not task:
+        print('Usage: python -m agent "<task>"', file=sys.stderr)
         return 2
 
     try:
         config = Config.from_env()
     except ValueError as exc:
-        print(str(exc), file=sys.stderr)
+        middleware.print_error(str(exc))
         return 2
 
-    agent = ThisAgent(config=config, log=RunLog(config), middleware=ConsoleMiddleware())
-    print(agent.run(task), file=sys.stderr)
+    log = RunLog(config)
+    if args.trigger:
+        try:
+            with log.capture_errors(origin="trigger"):
+                context = load_context(config.data_base_url)
+        except RuntimeError as exc:
+            middleware.print_error(str(exc))
+            return 2
+
+        signal_manager = SignalManager()
+        signal_manager.register_signal(TravelTimeSignal)
+        decision = evaluate_trigger(context, signal_manager)
+        log.write(
+            Event.TRIGGER,
+            signal=decision.tasks[0].signal if len(decision.tasks) == 1 else None,
+            signals=list(context.signals),
+            unsupported_signal_types=list(decision.unsupported_signal_types),
+            status="triggered" if decision.tasks else "skipped",
+            reason=decision.reason,
+        )
+        if not decision.tasks:
+            middleware.print_result(decision.reason)
+            return 0
+        if decision.unsupported_signal_types:
+            middleware.print_error(decision.reason)
+    agent = ThisAgent(config=config, log=log, middleware=middleware)
+    if args.trigger:
+        for trigger_task in decision.tasks:
+            agent.reset()
+            middleware.print_result(agent.run(trigger_task.task))
+    else:
+        middleware.print_result(agent.run(task))
     return 0
 
 
