@@ -10,29 +10,25 @@ appointment.
 ## Requirements
 
 - Python 3.11 or newer
+- [uv](https://docs.astral.sh/uv/)
 - An OpenAI-compatible model endpoint that supports tool calls
 - Internet access to the model and calendar endpoints
 
-The project has no application dependencies beyond the package listed in
-`requirements.txt`.
+Project dependencies are declared in `pyproject.toml` and pinned in
+`uv.lock`.
 
 ## Installation
 
-Clone the public repository, create a virtual environment, and activate it:
+Install uv, then clone the public repository and sync its dependencies:
 
 ```bash
 git clone https://github.com/SvenFinn/agentic-interaction-ws2627.git
 cd agentic-interaction-ws2627
-python3 -m venv .venv
-source .venv/bin/activate
+uv sync
 ```
 
-On systems with multiple Python versions, use `python3.11` (or newer) for
-both commands. Then install the package:
-
-```bash
-python -m pip install -r requirements.txt
-```
+The project requires Python 3.11 or newer. `uv sync` creates and manages the
+project's `.venv` using the locked dependencies.
 
 ## Configuration
 
@@ -52,37 +48,36 @@ take precedence over values in `.env`.
 
 ## How to run it
 
-From the repository root, activate the virtual environment and set
-`CONDITION` to `preview` or `direct`. In preview mode, the agent displays
+From the repository root, set `CONDITION` to `preview` or `direct` and run the
+agent with `uv run`. In preview mode, the agent displays
 irreversible tool actions and asks for approval before each one. In direct
 mode, it executes those actions and reports the result without asking. The
 condition is required; any other value stops the run before contacting the
 model.
 
 ```bash
-source .venv/bin/activate
-CONDITION=preview python -m agent "Block one hour of buffer for me on 2026-10-29 at 17:00."
-CONDITION=direct python -m agent "Block one hour of buffer for me on 2026-10-29 at 17:00."
+CONDITION=preview uv run python -m agent "Block one hour of buffer for me on 2026-10-29 at 17:00."
+CONDITION=direct uv run python -m agent "Block one hour of buffer for me on 2026-10-29 at 17:00."
 ```
 
 Set `AUTO_APPROVE=1` to approve irreversible actions automatically in preview
 mode without displaying the question:
 
 ```bash
-CONDITION=preview AUTO_APPROVE=1 python -m agent "Block one hour of buffer for me on 2026-10-29 at 17:00."
+CONDITION=preview AUTO_APPROVE=1 uv run python -m agent "Block one hour of buffer for me on 2026-10-29 at 17:00."
 ```
 
 The agent also supports questions about multiple dates and fetches every day
 in an inclusive date range before answering:
 
 ```bash
-CONDITION=preview python -m agent "What appointments do I have between 2026-10-29 and 2026-10-31?"
+CONDITION=preview uv run python -m agent "What appointments do I have between 2026-10-29 and 2026-10-31?"
 ```
 
 Weather and train tools can be used together in one task:
 
 ```bash
-CONDITION=direct python -m agent "How do I get to Munich on 29 Oct 2026, and do I need an umbrella?"
+CONDITION=direct uv run python -m agent "How do I get to Munich on 29 Oct 2026, and do I need an umbrella?"
 ```
 
 The mock API is queried at `DATA_BASE_URL`. Missing weather or train data is
@@ -117,7 +112,8 @@ following fields where applicable:
 
 ```text
 README.md
-requirements.txt
+pyproject.toml
+uv.lock
 agent/
 ├── __main__.py
 ├── logger/
