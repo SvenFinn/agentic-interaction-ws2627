@@ -1,16 +1,15 @@
 import argparse
 import sys
 
-
 from datetime import date
 
 from .agent import Agent
 from .tools import ToolManager
+from . import ConsoleMiddleware, Middleware
 from .tools.impls.remote_calendar import RemoteCalendarTool
 from .tools.impls.create_appointment import CreateAppointmentTool
 from .tools.impls.weather import WeatherTool
 from .tools.impls.transit import TransitTool
-from . import ConsoleMiddleware
 from .agent.config import Config
 from .logger import Event, RunLog
 from dotenv import load_dotenv
@@ -20,6 +19,7 @@ from .trigger.context import load_context
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    # This doesn't use the middleware because it is only required for shell launch
     parser = argparse.ArgumentParser(prog="python -m agent")
     parser.add_argument(
         "--trigger",
@@ -72,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     task = " ".join(args.task).strip()
     if not args.trigger and not task:
-        print('Usage: python -m agent "<task>"', file=sys.stderr)
+        middleware.print_error('Usage: python -m agent "<task>"')
         return 2
 
     try:
