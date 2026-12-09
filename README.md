@@ -15,7 +15,8 @@ appointment.
 - Internet access to the model and calendar endpoints
 
 Project dependencies are declared in `pyproject.toml` and pinned in
-`uv.lock`.
+`uv.lock`. `requirements.txt` mirrors the runtime dependencies for tools that
+install dependencies with pip.
 
 ## Installation
 
@@ -56,28 +57,28 @@ condition is required; any other value stops the run before contacting the
 model.
 
 ```bash
-CONDITION=preview uv run python -m agent "Block one hour of buffer for me on 2026-10-29 at 17:00."
-CONDITION=direct uv run python -m agent "Block one hour of buffer for me on 2026-10-29 at 17:00."
+CONDITION=preview uv run agent "Block one hour of buffer for me on 2026-10-29 at 17:00."
+CONDITION=direct uv run agent "Block one hour of buffer for me on 2026-10-29 at 17:00."
 ```
 
 Set `AUTO_APPROVE=1` to approve irreversible actions automatically in preview
 mode without displaying the question:
 
 ```bash
-CONDITION=preview AUTO_APPROVE=1 uv run python -m agent "Block one hour of buffer for me on 2026-10-29 at 17:00."
+CONDITION=preview AUTO_APPROVE=1 uv run agent "Block one hour of buffer for me on 2026-10-29 at 17:00."
 ```
 
 The agent also supports questions about multiple dates and fetches every day
 in an inclusive date range before answering:
 
 ```bash
-CONDITION=preview uv run python -m agent "What appointments do I have between 2026-10-29 and 2026-10-31?"
+CONDITION=preview uv run agent "What appointments do I have between 2026-10-29 and 2026-10-31?"
 ```
 
 Weather and train tools can be used together in one task:
 
 ```bash
-CONDITION=direct uv run python -m agent "How do I get to Munich on 29 Oct 2026, and do I need an umbrella?"
+CONDITION=direct uv run agent "How do I get to Munich on 29 Oct 2026, and do I need an umbrella?"
 ```
 
 The context trigger runs once without a supplied task. `NOW` can override
@@ -86,8 +87,8 @@ the first command skips and explains why, while the second processes the
 available signal:
 
 ```bash
-NOW=2026-10-29T23:10 CONDITION=direct uv run python -m agent --trigger
-NOW=2026-10-29T07:20 CONDITION=direct uv run python -m agent --trigger
+NOW=2026-10-29T23:10 CONDITION=direct uv run agent --trigger
+NOW=2026-10-29T07:20 CONDITION=direct uv run agent --trigger
 ```
 
 Supported signals are handled sequentially as independent tasks. Unsupported

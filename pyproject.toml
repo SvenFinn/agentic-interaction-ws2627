@@ -5,5 +5,13 @@ description = "A small calendar agent for the Agentic Human-AI Interaction cours
 requires-python = ">=3.11"
 dependencies = ["openai>=3.51.0", "python-dotenv>=1.2.0", "rich>=15.0.0"]
 
-[tool.uv]
-package = false
+[project.scripts]
+agent = "agent.__main__:main"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "agent"
+module-root = ""
