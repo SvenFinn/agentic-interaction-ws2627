@@ -1,6 +1,6 @@
 import argparse
-import os
 import sys
+
 
 from datetime import date
 

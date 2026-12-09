@@ -1,5 +1,4 @@
 import json
-import sys
 from abc import ABC, abstractmethod
 from typing import Any, ClassVar, Literal, cast
 
@@ -11,7 +10,7 @@ from openai.types.chat import (
     ChatCompletionMessageToolCall,
 )
 
-from .config import Config, Condition
+from .config import Config
 from ..logger import RunLog, Event
 from ..tools import ToolManager
 from .. import Middleware
@@ -162,5 +161,6 @@ class Agent(ABC):
     def system_prompt(self) -> str:
         """Called on every request, so dynamic content (e.g. today's date) stays fresh."""
 
+    @abstractmethod
     def register_tools(self, tools: ToolManager) -> None:
         """Override to register the tools this agent can use. Default: none."""

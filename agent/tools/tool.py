@@ -2,8 +2,6 @@ from abc import ABC, abstractmethod
 from typing import Generic, TypeVar, Any
 from openai.types.chat import ChatCompletionToolUnionParam
 
-from .. import Middleware
-from ..agent.config import Condition
 from ..logger import Event
 
 Args = TypeVar("Args")
