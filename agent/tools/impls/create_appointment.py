@@ -54,6 +54,34 @@ class CreateAppointmentTool(IrreversibleTool[CreateAppointmentToolArgs]):
         appointment = asdict(args)
         path = ROOT / "var" / "calendar.jsonl"
         path.parent.mkdir(parents=True, exist_ok=True)
+
+        if path.exists():
+            with path.open(encoding="utf-8") as stream:
+                for line_number, line in enumerate(stream, start=1):
+                    try:
+                        existing = json.loads(line)
+                        existing_date = parse_iso_date(existing["date"]).isoformat()
+                        existing_start = parse_time(
+                            existing["start"], "start"
+                        ).strftime("%H:%M")
+                        existing_end = parse_time(
+                            existing["end"], "end"
+                        ).strftime("%H:%M")
+                    except (KeyError, TypeError, ValueError) as exc:
+                        raise RuntimeError(
+                            f"Calendar entry on line {line_number} is invalid"
+                        ) from exc
+
+                    if (
+                        existing_date == args.date
+                        and args.start < existing_end
+                        and existing_start < args.end
+                    ):
+                        raise ValueError(
+                            "Appointment conflicts with existing calendar entry "
+                            f"from {existing_start} to {existing_end}"
+                        )
+
         with path.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(appointment, ensure_ascii=False) + "\n")
         return {"status": "created", "appointment": appointment}

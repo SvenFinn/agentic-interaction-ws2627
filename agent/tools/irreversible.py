@@ -19,9 +19,9 @@ class IrreversibleTool(Tool[Args], Generic[Args]):
         self,
         args: Any,
         *,
-        condition: Condition,
-        middleware: Middleware,
-        auto_approve: bool,
+        condition: Condition = Condition.LIVE,
+        middleware: Middleware | None = None,
+        auto_approve: bool = False,
     ) -> dict[str, Any]:
         if not isinstance(args, dict):
             return self._error_result("Tool arguments must be a dictionary.")

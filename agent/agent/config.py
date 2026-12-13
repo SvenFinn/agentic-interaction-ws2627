@@ -17,6 +17,7 @@ class Config:
     condition: Condition
     auto_approve: bool = False
     max_rounds: int = 30
+    prompt_guard_model: str | None = None
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -27,7 +28,7 @@ class Config:
             "DATA_BASE_URL",
             "CONDITION",
         )
-        optional_names = ("MAX_ROUNDS", "AUTO_APPROVE")
+        optional_names = ("MAX_ROUNDS", "AUTO_APPROVE", "PROMPT_GUARD_MODEL")
 
         values = {n: os.environ.get(n, "").strip() for n in names}
         optional_values = {n: os.environ.get(n, "").strip() for n in optional_names}
@@ -54,4 +55,5 @@ class Config:
                 else 30
             ),
             auto_approve=optional_values["AUTO_APPROVE"] == "1",
+            prompt_guard_model=optional_values["PROMPT_GUARD_MODEL"] or None,
         )

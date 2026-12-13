@@ -5,11 +5,12 @@ from datetime import date
 
 from .agent import Agent
 from .tools import ToolManager
-from . import ConsoleMiddleware, Middleware
+from . import ConsoleMiddleware
 from .tools.impls.remote_calendar import RemoteCalendarTool
 from .tools.impls.create_appointment import CreateAppointmentTool
 from .tools.impls.weather import WeatherTool
 from .tools.impls.transit import TransitTool
+from .tools.impls.notes import GetNoteTool, ListNotesTool
 from .agent.config import Config
 from .logger import Event, RunLog
 from dotenv import load_dotenv
@@ -52,6 +53,12 @@ class ThisAgent(Agent):
         )
 
     def register_tools(self, tools: ToolManager) -> None:
+        tools.register_tool(
+            ListNotesTool(log=self.log, base_url=self.config.data_base_url)
+        )
+        tools.register_tool(
+            GetNoteTool(log=self.log, base_url=self.config.data_base_url)
+        )
         tools.register_tool(
             WeatherTool(log=self.log, base_url=self.config.data_base_url)
         )

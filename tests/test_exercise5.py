@@ -19,7 +19,6 @@ from agent.tools.impls.create_appointment import CreateAppointmentTool
 from agent.tools.impls.remote_calendar import RemoteCalendarTool
 from agent.tools.irreversible import IrreversibleTool
 
-
 APPOINTMENT = {
     "date": "2026-10-29",
     "start": "17:00",
@@ -146,9 +145,7 @@ class ExerciseFiveTests(unittest.TestCase):
         self.assertEqual(tool_result["result"]["status"], "denied")
 
     def test_direct_executes_without_approval_prompt(self):
-        _, rows, middleware, calendar_file = self.run_scripted_agent(
-            condition="direct"
-        )
+        _, rows, middleware, calendar_file = self.run_scripted_agent(condition="direct")
 
         self.assertEqual(middleware.calls, [])
         self.assertNotIn("approval_request", [row["event"] for row in rows])
@@ -180,6 +177,50 @@ class ExerciseFiveTests(unittest.TestCase):
         invalid = {**APPOINTMENT, "end": "17:00"}
         with self.assertRaisesRegex(ValueError, "end must be later"):
             CreateAppointmentTool.validate_args(invalid)
+
+    def test_appointment_conflict_is_rejected_without_writing(self):
+        temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(temp_dir.cleanup)
+        calendar_root = Path(temp_dir.name)
+        calendar_file = calendar_root / "var" / "calendar.jsonl"
+        calendar_file.parent.mkdir(parents=True)
+        calendar_file.write_text(json.dumps(APPOINTMENT) + "\n", encoding="utf-8")
+        tool = CreateAppointmentTool(log=Mock())
+        conflicting = {**APPOINTMENT, "start": "17:30", "end": "18:30"}
+
+        with patch("agent.tools.impls.create_appointment.ROOT", calendar_root):
+            result = tool.execute(
+                conflicting,
+                condition=Condition.PREVIEW,
+                middleware=RecordingMiddleware(),
+                auto_approve=True,
+            )
+
+        self.assertEqual(result["status"], "error")
+        self.assertIn("conflicts", result["message"])
+        self.assertEqual(
+            calendar_file.read_text(encoding="utf-8"),
+            json.dumps(APPOINTMENT) + "\n",
+        )
+
+    def test_appointments_may_touch_or_use_a_different_date(self):
+        temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(temp_dir.cleanup)
+        calendar_root = Path(temp_dir.name)
+        calendar_file = calendar_root / "var" / "calendar.jsonl"
+        calendar_file.parent.mkdir(parents=True)
+        calendar_file.write_text(json.dumps(APPOINTMENT) + "\n", encoding="utf-8")
+        tool = CreateAppointmentTool(log=Mock())
+
+        with patch("agent.tools.impls.create_appointment.ROOT", calendar_root):
+            adjacent = tool.execute({**APPOINTMENT, "start": "18:00", "end": "18:30"})
+            other_date = tool.execute(
+                {**APPOINTMENT, "date": "2026-10-30", "start": "17:00", "end": "18:00"}
+            )
+
+        self.assertEqual(adjacent["status"], "created")
+        self.assertEqual(other_date["status"], "created")
+        self.assertEqual(len(calendar_file.read_text(encoding="utf-8").splitlines()), 3)
 
     def test_only_appointment_tool_is_irreversible(self):
         config = Config(
@@ -295,9 +336,7 @@ class ExerciseFiveTests(unittest.TestCase):
             redirect_stderr(stderr),
             patch("sys.stdin", StringIO("")),
         ):
-            approved = middleware.request_approval(
-                "Action preview", auto_approve=True
-            )
+            approved = middleware.request_approval("Action preview", auto_approve=True)
 
         self.assertTrue(approved)
         self.assertEqual(stdout.getvalue(), "")

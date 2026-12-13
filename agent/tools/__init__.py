@@ -5,11 +5,12 @@ from openai.types.chat import ChatCompletionToolUnionParam
 
 from ..logger import Event
 from .. import Middleware
-from ..agent.config import Config
 from .tool import Tool
+from ..guards import Guard, GuardManager, PromptInjectionModelGuard, RegexGuard
 
 if TYPE_CHECKING:
     from ..logger import RunLog
+    from ..agent.config import Config
 
 
 class ToolManager:
@@ -18,11 +19,29 @@ class ToolManager:
         log: RunLog,
         config: Config,
         middleware: Middleware,
+        guard_manager: GuardManager | None = None,
     ) -> None:
         self.config = config
         self.middleware = middleware
         self.log = log
         self.tools: dict[str, Tool[Any]] = {}
+        self.guard_manager = guard_manager or self._default_guard_manager()
+
+    def _default_guard_manager(self) -> GuardManager:
+        guards: list[Guard] = []
+        if self.config.prompt_guard_model:
+            guards.append(
+                PromptInjectionModelGuard(
+                    base_url=self.config.base_url,
+                    api_key=self.config.api_key,
+                    model=self.config.prompt_guard_model,
+                )
+            )
+        guards.append(RegexGuard())
+        return GuardManager(log=self.log, guards=guards)
+
+    def register_guard(self, guard: Guard) -> None:
+        self.guard_manager.register_guard(guard)
 
     def register_tool(self, tool: Tool[Any]) -> None:
         if tool.name in self.tools:
@@ -39,12 +58,13 @@ class ToolManager:
         tool = self.get_tool(name)
         if tool is None:
             return self._error_result(f"Tool '{name}' is not registered.")
-        return tool.execute(
+        result = tool.execute(
             args,
             condition=self.config.condition,
             middleware=self.middleware,
             auto_approve=self.config.auto_approve,
         )
+        return self.guard_manager.filter_result(name, result)
 
     def _error_result(self, message: str) -> dict[str, str]:
         self.log.write(Event.TOOL_RESULT, ok=False, error=message)
